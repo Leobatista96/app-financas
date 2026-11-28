@@ -22,7 +22,7 @@ from django.contrib.auth.views import (LoginView, LogoutView,
                                        PasswordResetView)
 from django.urls import include, path
 
-from .views import LandingView, SignUpView
+from .views import LandingView, ProfileView, SignUpView
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -42,6 +42,8 @@ urlpatterns = [
          name='password_reset_complete'),
 
     path('', LandingView.as_view(), name='landing'),
+
+    path('profile/', ProfileView.as_view(), name='profile'),
 
     path('', include('finances.urls')),
 

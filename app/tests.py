@@ -55,3 +55,69 @@ class ProfileUpdateFormTest(TestCase):
         self.assertFalse(form.is_valid())
         self.assertIn('first_name', form.errors)
         self.assertIn('last_name', form.errors)
+
+
+class ProfileViewTest(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='leo', email='leo@example.com',
+            first_name='Leo', last_name='Batista', password='senha-antiga123')
+        self.client.login(username='leo', password='senha-antiga123')
+
+    def test_redirects_anonymous_to_login(self):
+        self.client.logout()
+        response = self.client.get('/profile/')
+        self.assertRedirects(response, '/login/?next=/profile/')
+
+    def test_get_renders_both_forms_prefilled(self):
+        # signal post_save garante Profile existente (ruling Task 1)
+        profile = Profile.objects.get(user=self.user)
+        profile.phone_number = '11999999999'
+        profile.save()
+        response = self.client.get('/profile/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'name="phone_number"')
+        self.assertContains(response, 'value="11999999999"')
+        self.assertContains(response, 'name="old_password"')
+        self.assertContains(response, 'value="leo@example.com"')
+
+    def test_post_update_profile_saves_and_redirects(self):
+        response = self.client.post('/profile/', {
+            'update_profile': 'x', 'username': 'leo',
+            'email': 'novo@example.com', 'first_name': 'Leonardo',
+            'last_name': 'Batista', 'phone_number': '11988887777'})
+        self.assertRedirects(response, '/profile/')
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, 'novo@example.com')
+        # asserção via banco (ruling Task 1: cache reverso obsoleto em processo)
+        self.assertEqual(
+            Profile.objects.get(user=self.user).phone_number, '11988887777')
+
+    def test_post_update_profile_with_duplicated_username_fails(self):
+        User.objects.create_user(username='taken', password='outra-senha-123')
+        response = self.client.post('/profile/', {
+            'update_profile': 'x', 'username': 'taken',
+            'email': 'leo@example.com', 'first_name': 'Leo',
+            'last_name': 'Batista', 'phone_number': ''})
+        self.assertEqual(response.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, 'leo')
+
+    def test_post_change_password_with_wrong_current_password_fails(self):
+        response = self.client.post('/profile/', {
+            'change_password': 'x', 'old_password': 'errada',
+            'new_password1': 'nova-senha-123', 'new_password2': 'nova-senha-123'})
+        self.assertEqual(response.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('senha-antiga123'))
+
+    def test_post_change_password_keeps_session_and_redirects(self):
+        response = self.client.post('/profile/', {
+            'change_password': 'x', 'old_password': 'senha-antiga123',
+            'new_password1': 'nova-senha-123', 'new_password2': 'nova-senha-123'})
+        self.assertRedirects(response, '/profile/')
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('nova-senha-123'))
+        # update_session_auth_hash mantém a sessão autenticada
+        response = self.client.get('/profile/')
+        self.assertEqual(response.status_code, 200)
