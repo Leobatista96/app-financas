@@ -121,3 +121,26 @@ class ProfileViewTest(TestCase):
         # update_session_auth_hash mantém a sessão autenticada
         response = self.client.get('/profile/')
         self.assertEqual(response.status_code, 200)
+
+
+class ProfileTemplateTest(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='leo', email='leo@example.com',
+            first_name='Leo', last_name='Batista', password='senha-antiga123')
+        self.client.login(username='leo', password='senha-antiga123')
+
+    def test_profile_page_follows_design_system_patterns(self):
+        response = self.client.get('/profile/')
+        self.assertContains(response, 'Meu Perfil')
+        self.assertContains(response, '01 / Conta')
+        self.assertContains(response, 'figma-grid-bg')
+        self.assertContains(response, 'name="update_profile"')
+        self.assertContains(response, 'name="change_password"')
+        self.assertContains(response, 'data-password-toggle')
+        self.assertContains(response, 'Membro desde')
+
+    def test_navbar_dropdown_links_to_profile(self):
+        response = self.client.get('/dashboard/')
+        self.assertContains(response, 'href="/profile/"')
+        self.assertContains(response, 'Meu Perfil')
