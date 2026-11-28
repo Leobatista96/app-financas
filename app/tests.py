@@ -160,3 +160,50 @@ class ProfileTemplateTest(TestCase):
         response = self.client.get('/dashboard/')
         self.assertContains(response, 'href="/profile/"')
         self.assertContains(response, 'Meu Perfil')
+
+
+class ProfileSetPasswordTest(TestCase):
+    """Usuário sem senha utilizável (ex.: login com conta Google)."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='google-user', email='g@example.com',
+            first_name='Goo', last_name='Gle')
+        self.user.set_unusable_password()
+        self.user.save()
+        self.client.force_login(self.user)
+
+    def test_get_shows_create_password_without_current_password_field(self):
+        response = self.client.get('/profile/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Criar senha')
+        self.assertContains(response, 'conta Google')
+        self.assertNotContains(response, 'name="old_password"')
+
+    def test_post_creates_password_and_keeps_session(self):
+        response = self.client.post('/profile/', {
+            'change_password': 'x',
+            'new_password1': 'nova-senha-123',
+            'new_password2': 'nova-senha-123'})
+        self.assertRedirects(response, '/profile/')
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.has_usable_password())
+        self.assertTrue(self.user.check_password('nova-senha-123'))
+        # sessão continua autenticada e o card volta ao modo alterar senha
+        response = self.client.get('/profile/')
+        self.assertContains(response, 'name="old_password"')
+        self.assertContains(response, 'Alterar senha')
+
+    def test_post_with_mismatched_passwords_fails_visibly(self):
+        response = self.client.post('/profile/', {
+            'change_password': 'x',
+            'new_password1': 'nova-senha-123',
+            'new_password2': 'diferente-123'})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response, 'Os dois campos de senha não correspondem.')
+        # no modo "criar senha" não há campo de senha atual: nenhum erro
+        # de campo obrigatório pode aparecer além do mismatch
+        self.assertNotContains(response, 'Este campo é obrigatório.')
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.has_usable_password())
