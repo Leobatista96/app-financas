@@ -100,14 +100,30 @@ class ProfileViewTest(TestCase):
             'email': 'leo@example.com', 'first_name': 'Leo',
             'last_name': 'Batista', 'phone_number': ''})
         self.assertEqual(response.status_code, 200)
+        # o erro de validação precisa aparecer na página, não ser silencioso
+        self.assertContains(
+            response, 'Um usuário com este nome de usuário já existe.')
         self.user.refresh_from_db()
         self.assertEqual(self.user.username, 'leo')
+
+    def test_get_renders_when_profile_missing(self):
+        # signal cria Profile no cadastro; se o registro sumir, a página
+        # continua abrindo (get_or_create defensivo do form)
+        Profile.objects.get(user=self.user).delete()
+        response = self.client.get('/profile/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'name="phone_number"')
 
     def test_post_change_password_with_wrong_current_password_fails(self):
         response = self.client.post('/profile/', {
             'change_password': 'x', 'old_password': 'errada',
             'new_password1': 'nova-senha-123', 'new_password2': 'nova-senha-123'})
         self.assertEqual(response.status_code, 200)
+        # a mensagem de erro do Django precisa estar visível na re-renderização
+        self.assertContains(
+            response,
+            'A senha antiga foi digitada incorretamente. Por favor, '
+            'informe-a novamente.')
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password('senha-antiga123'))
 
