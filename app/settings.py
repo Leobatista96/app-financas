@@ -77,7 +77,11 @@ else:
     SECRET_KEY = 'django-insecure-a2@bd6298lt(d$hg*p7^l3f)xxk19^!=o*j)qnubbcg&z%q=r7'
     SECURE_SSL_REDIRECT = False
 
-    CELERY_BROKER_URL = 'amqp://guest:guest@localhost:5672//'
+    # Em dev o broker padrão é o RabbitMQ local; o docker-compose.dev.yml
+    # sobrescreve via variável de ambiente (amqp://...@rabbitmq:5672//).
+    CELERY_BROKER_URL = config(
+        'CELERY_BROKER_URL',
+        default='amqp://guest:guest@localhost:5672//')
     EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
     DATABASES = {

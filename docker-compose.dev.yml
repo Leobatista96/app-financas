@@ -1,0 +1,86 @@
+# ==============================================================
+# Stack de DESENVOLVIMENTO — Django + RabbitMQ + Celery
+#
+# Uso:
+#   Tudo (django + rabbitmq + celery + celerybeat):
+#     docker compose -f docker-compose.dev.yml up -d
+#
+#   Apenas a infra, mantendo o `manage.py runserver` da sua máquina:
+#     docker compose -f docker-compose.dev.yml up -d rabbitmq celery celerybeat
+#
+# Diferenças para o docker-compose.yml (produção):
+#   - Django sobe com `runserver` (hot-reload) na porta 8000
+#   - Sem PostgreSQL: usa o db.sqlite3 do projeto (via volume,
+#     compartilhado com a máquina — o app containerizado e o
+#     runserver local escrevem no mesmo banco)
+#
+# Requisitos:
+#   - .env na raiz (o compose lê dele: DJANGO_ENV, RABBITMQUSER...)
+#   - Porta 8000 livre: se você já roda `manage.py runserver`
+#     manualmente, pare-o antes de subir o serviço django — ou suba
+#     apenas a infra (comando acima).
+#
+# Parar tudo:
+#   docker compose -f docker-compose.dev.yml down
+# ==============================================================
+
+name: financas-dev
+
+services:
+
+    django:
+        build: .
+        # migrate garante o banco (inclui o agendamento 0039 do beat)
+        command: sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+        restart: unless-stopped
+        ports:
+            - 8000:8000
+        volumes:
+            - .:/app-fincancas
+        environment:
+            - DJANGO_ENV=development
+            - DJANGO_SETTINGS_MODULE=app.settings
+            - CELERY_BROKER_URL=amqp://${RABBITMQUSER}:${RABBITMQPASSWORD}@rabbitmq:5672//
+            - CELERY_RESULT_BACKEND=django-db
+        depends_on:
+            - rabbitmq
+
+    rabbitmq:
+        # 4.1: celery 5.6.x declara filas pidbox transitórias não-exclusivas,
+        # que o RabbitMQ >= 4.3 rejeita (541 INTERNAL_ERROR). Suba de versão
+        # só junto com upgrade do celery.
+        image: rabbitmq:4.1-management-alpine
+        restart: unless-stopped
+        ports:
+            # broker amqp
+            - 5672:5672
+            # UI de gerência: http://localhost:15672 (login guest/guest)
+            - 15672:15672
+
+    celery:
+        build: .
+        command: celery -A app worker --loglevel=info --concurrency=2
+        restart: unless-stopped
+        volumes:
+            - .:/app-fincancas
+        environment:
+            - DJANGO_ENV=development
+            - DJANGO_SETTINGS_MODULE=app.settings
+            - CELERY_BROKER_URL=amqp://${RABBITMQUSER}:${RABBITMQPASSWORD}@rabbitmq:5672//
+            - CELERY_RESULT_BACKEND=django-db
+        depends_on:
+            - rabbitmq
+
+    celerybeat:
+        build: .
+        command: celery -A app beat --loglevel=info
+        restart: unless-stopped
+        volumes:
+            - .:/app-fincancas
+        environment:
+            - DJANGO_ENV=development
+            - DJANGO_SETTINGS_MODULE=app.settings
+            - CELERY_BROKER_URL=amqp://${RABBITMQUSER}:${RABBITMQPASSWORD}@rabbitmq:5672//
+            - CELERY_RESULT_BACKEND=django-db
+        depends_on:
+            - rabbitmq

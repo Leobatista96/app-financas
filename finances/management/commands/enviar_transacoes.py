@@ -1,28 +1,25 @@
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 
-from app.services.evolution_api import EvolutionAPI
-from finances.models import Transaction
+from finances.tasks import enviar_lembretes_vencimento
 
 
 class Command(BaseCommand):
+    help = ('Envia lembrete via WhatsApp das transações que vencem em N '
+            'dia(s), para o telefone cadastrado no perfil do dono de cada '
+            'transação. Dispara a mesma rotina da task '
+            'finances.tasks.enviar_lembretes_vencimento.')
+
+    def add_arguments(self, parser):
+        parser.add_argument(
+            '--dias', type=int, default=1,
+            help='Antecedência em dias (padrão: 1 = vence amanhã).')
 
     def handle(self, *args, **options):
-        evolution_api = EvolutionAPI()
-        transactions = Transaction.objects.all()
-        print(f"Total de Transacoes: {transactions.count()}")
-
-        for transaction in transactions:
-
-            descricao = transaction.description
-            conta = transaction.account.name
-            categoria = transaction.category.category
-            valor = transaction.value
-            criado_em = transaction.created_at.strftime("%d/%m/%Y")
-
-            mensagem = f"""
-            Descricão: {descricao}\n
-            Conta: {conta}\n
-            Categoria: {categoria}\n
-            Valor: {valor}\n Criado em: {criado_em}
-            """
-            evolution_api.send_whatsapp_message(mensagem)
+        dias = options['dias']
+        if dias < 0:
+            raise CommandError('--dias não pode ser negativo.')
+        resumo = enviar_lembretes_vencimento(dias_antecedencia=dias)
+        if 'Problemas' in resumo:
+            self.stdout.write(self.style.WARNING(resumo))
+        else:
+            self.stdout.write(self.style.SUCCESS(resumo))
