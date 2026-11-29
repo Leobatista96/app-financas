@@ -1,0 +1,228 @@
+{% extends 'base.html' %}
+
+{% block title %}Meu Perfil{% endblock %}
+
+{% block content %}
+<div class="max-w-[1400px] mx-auto px-6 pt-12 pb-24 relative">
+  <div class="absolute inset-0 w-full h-full overflow-hidden pointer-events-none">
+    <div class="figma-grid-bg"></div>
+  </div>
+
+  <!-- Cabeçalho (padrão de seção do design system) -->
+  <div class="relative z-10 mb-12">
+    <span class="uppercase block text-sm text-[#EF5F3C] tracking-wide mb-4">01 / Conta</span>
+    <h1 class="md:text-6xl leading-[1.1] text-5xl tracking-tight font-semibold">Meu Perfil</h1>
+    <p class="text-[#5E5E5E] font-light leading-relaxed mt-4 max-w-xl">Visualize e atualize seus dados pessoais</p>
+  </div>
+
+  <div class="relative z-10 grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+    <!-- Card de identidade -->
+    <div class="bg-white border border-[#0C0B07]/10 rounded-2xl shadow-[0_2px_8px_-2px_rgba(0,0,0,0.05)] p-6 flex flex-col items-start gap-4 self-start">
+      <div class="w-16 h-16 flex items-center justify-center bg-[#EF5F3C] text-white rounded-2xl text-2xl font-semibold tracking-tight">
+        {% if user.first_name or user.last_name %}{{ user.first_name|slice:":1" }}{{ user.last_name|slice:":1" }}{% else %}{{ user.username|slice:":1" }}{% endif %}
+      </div>
+      <div>
+        <h2 class="text-xl font-semibold tracking-tight">{{ user.get_full_name|default:user.username }}</h2>
+        <p class="text-[#5E5E5E] font-light">@{{ user.username }}</p>
+      </div>
+      <div class="border-t border-[#0C0B07]/10 w-full pt-4 flex items-center gap-2 text-sm text-[#5E5E5E] font-light">
+        <iconify-icon icon="lucide:calendar" class="text-[#EF5F3C]"></iconify-icon>
+        Membro desde {{ user.date_joined|date:"d/m/Y" }}
+      </div>
+    </div>
+
+    <div class="lg:col-span-2 flex flex-col gap-6">
+
+      <!-- Dados pessoais -->
+      <div class="bg-white border border-[#0C0B07]/10 rounded-2xl shadow-[0_2px_8px_-2px_rgba(0,0,0,0.05)] p-6 sm:p-8">
+        <div class="flex items-center gap-3 mb-6">
+          <div class="w-10 h-10 flex items-center justify-center bg-[#EF5F3C]/10 border border-[#EF5F3C]/20 rounded-lg text-[#EF5F3C]"><iconify-icon icon="solar:user-id-linear" width="20"></iconify-icon></div>
+          <h2 class="text-xl font-semibold tracking-tight">Dados pessoais</h2>
+        </div>
+
+        {% if profile_form.errors %}
+        <div class="alert alert-danger alert-dismissible fade show mb-6" role="alert">
+          <iconify-icon icon="solar:danger-triangle-linear" class="text-lg"></iconify-icon>
+          <div>
+            {% for field, errors in profile_form.errors.items %}
+              {% for error in errors %}
+              <div>{{ error }}</div>
+              {% endfor %}
+            {% endfor %}
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+        </div>
+        {% endif %}
+
+        <form method="post" class="auth-form">
+          {% csrf_token %}
+
+          <div class="mb-5">
+            <label for="{{ profile_form.username.id_for_label }}" class="form-label">Nome de usuário</label>
+            <input
+              type="text"
+              class="form-control"
+              id="{{ profile_form.username.id_for_label }}"
+              name="{{ profile_form.username.html_name }}"
+              placeholder="Digite seu nome de usuário"
+              value="{{ profile_form.username.value|default:'' }}"
+              required
+            >
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+            <div>
+              <label for="{{ profile_form.first_name.id_for_label }}" class="form-label">Nome</label>
+              <input
+                type="text"
+                class="form-control"
+                id="{{ profile_form.first_name.id_for_label }}"
+                name="{{ profile_form.first_name.html_name }}"
+                placeholder="Digite seu nome"
+                value="{{ profile_form.first_name.value|default:'' }}"
+                required
+              >
+            </div>
+            <div>
+              <label for="{{ profile_form.last_name.id_for_label }}" class="form-label">Sobrenome</label>
+              <input
+                type="text"
+                class="form-control"
+                id="{{ profile_form.last_name.id_for_label }}"
+                name="{{ profile_form.last_name.html_name }}"
+                placeholder="Digite seu sobrenome"
+                value="{{ profile_form.last_name.value|default:'' }}"
+                required
+              >
+            </div>
+          </div>
+
+          <div class="mb-5">
+            <label for="{{ profile_form.email.id_for_label }}" class="form-label">Email</label>
+            <input
+              type="email"
+              class="form-control"
+              id="{{ profile_form.email.id_for_label }}"
+              name="{{ profile_form.email.html_name }}"
+              placeholder="Digite seu email"
+              value="{{ profile_form.email.value|default:'' }}"
+              required
+            >
+          </div>
+
+          <div class="mb-8">
+            <label for="{{ profile_form.phone_number.id_for_label }}" class="form-label">Telefone</label>
+            <input
+              type="tel"
+              class="form-control"
+              id="{{ profile_form.phone_number.id_for_label }}"
+              name="{{ profile_form.phone_number.html_name }}"
+              placeholder="11999999999"
+              value="{{ profile_form.phone_number.value|default:'' }}"
+            >
+            {% if profile_form.phone_number.help_text %}
+              <div class="form-text">{{ profile_form.phone_number.help_text }}</div>
+            {% endif %}
+          </div>
+
+          <button type="submit" name="update_profile" class="px-8 py-4 bg-[#0C0B07] text-white rounded-full font-medium text-lg hover:bg-black/80 transition-all shadow-xl shadow-black/10 flex items-center justify-center gap-2 group whitespace-nowrap w-fit">
+            Salvar alterações <iconify-icon icon="lucide:arrow-right" class="group-hover:translate-x-1 transition-transform"></iconify-icon>
+          </button>
+        </form>
+      </div>
+
+      <!-- Segurança -->
+      <div class="bg-white border border-[#0C0B07]/10 rounded-2xl shadow-[0_2px_8px_-2px_rgba(0,0,0,0.05)] p-6 sm:p-8">
+        <div class="flex items-center gap-3 mb-6">
+          <div class="w-10 h-10 flex items-center justify-center bg-black/5 border border-black/10 rounded-lg text-[#0C0B07]"><iconify-icon icon="solar:lock-password-linear" width="20"></iconify-icon></div>
+          <h2 class="text-xl font-semibold tracking-tight">Segurança</h2>
+        </div>
+
+        {% if password_form.errors %}
+        <div class="alert alert-danger alert-dismissible fade show mb-6" role="alert">
+          <iconify-icon icon="solar:danger-triangle-linear" class="text-lg"></iconify-icon>
+          <div>
+            {% for field, errors in password_form.errors.items %}
+              {% for error in errors %}
+              <div>{{ error }}</div>
+              {% endfor %}
+            {% endfor %}
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+        </div>
+        {% endif %}
+
+        {% if not user.has_usable_password %}
+        <p class="text-[#5E5E5E] font-light leading-relaxed mb-6">
+          Você entrou com sua conta Google. Crie uma senha se também quiser acessar com usuário e senha.
+        </p>
+        {% endif %}
+
+        <form method="post" class="auth-form">
+          {% csrf_token %}
+
+          {% if user.has_usable_password %}
+          <div class="mb-5">
+            <label for="id_old_password" class="form-label">Senha atual</label>
+            <div class="input-group">
+              <input
+                type="password"
+                class="form-control"
+                id="id_old_password"
+                name="old_password"
+                placeholder="Digite sua senha atual"
+                required
+              >
+              <button class="btn" type="button" data-password-toggle="id_old_password" aria-label="Mostrar ou ocultar senha">
+                <iconify-icon icon="lucide:eye"></iconify-icon>
+              </button>
+            </div>
+          </div>
+          {% endif %}
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+            <div>
+              <label for="id_new_password1" class="form-label">Nova senha</label>
+              <div class="input-group">
+                <input
+                  type="password"
+                  class="form-control"
+                  id="id_new_password1"
+                  name="new_password1"
+                  placeholder="Digite a nova senha"
+                  required
+                >
+                <button class="btn" type="button" data-password-toggle="id_new_password1" aria-label="Mostrar ou ocultar senha">
+                  <iconify-icon icon="lucide:eye"></iconify-icon>
+                </button>
+              </div>
+            </div>
+            <div>
+              <label for="id_new_password2" class="form-label">Confirme a nova senha</label>
+              <div class="input-group">
+                <input
+                  type="password"
+                  class="form-control"
+                  id="id_new_password2"
+                  name="new_password2"
+                  placeholder="Confirme a nova senha"
+                  required
+                >
+                <button class="btn" type="button" data-password-toggle="id_new_password2" aria-label="Mostrar ou ocultar senha">
+                  <iconify-icon icon="lucide:eye"></iconify-icon>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <button type="submit" name="change_password" class="px-8 py-4 bg-[#0C0B07] text-white rounded-full font-medium text-lg hover:bg-black/80 transition-all shadow-xl shadow-black/10 flex items-center justify-center gap-2 group whitespace-nowrap w-fit">
+            {% if user.has_usable_password %}Alterar senha{% else %}Criar senha{% endif %} <iconify-icon icon="lucide:arrow-right" class="group-hover:translate-x-1 transition-transform"></iconify-icon>
+          </button>
+        </form>
+      </div>
+
+    </div>
+  </div>
+</div>
+{% endblock %}
